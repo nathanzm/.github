@@ -235,8 +235,9 @@ jobs:
   # python
   #
   # Format, lint, type check, and tests at 100% line and branch coverage.
-  # Expects requirements-dev.txt (pinned tools) and pyproject.toml (tool
-  # config) in the repo root; see the README's Python setup.
+  # Expects requirements-dev.txt (every package pinned and hashed, generated
+  # by pip-compile) and pyproject.toml (tool config) in the repo root; see the
+  # README's Python setup.
   #
   # Args:
   #   needs.detect.outputs.python (string): runs only when "true"
@@ -255,8 +256,11 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
+      # --require-hashes fails on any package that isn't pinned and hashed.
+      # --only-binary skips source builds, whose build tools pip doesn't
+      # hash-check.
       - name: Install pinned dev tools
-        run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+        run: 'python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r requirements-dev.txt'
       - name: Format
         run: ruff format --check
       - name: Lint and static analysis
