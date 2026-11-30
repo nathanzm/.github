@@ -86,23 +86,22 @@ pip install pip-tools
 pip-compile --generate-hashes --strip-extras requirements-dev.in
 ```
 
-`.github/dependabot.yml`:
+`.github/dependabot.yml` (other ecosystems, such as `github-actions`, join the same group the same way, so every version update arrives in one pull request):
 
 ```yaml
 version: 2
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: weekly
 updates:
   - package-ecosystem: pip
     directory: /
-    schedule:
-      interval: weekly
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
     # Also the tools' own dependencies pinned in requirements-dev.txt.
     allow:
       - dependency-type: all
-    # Every pip update in one pull request.
-    groups:
-      pip:
-        patterns:
-          - "*"
     cooldown:
       default-days: 7
 ```
