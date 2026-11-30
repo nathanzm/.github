@@ -98,6 +98,11 @@ updates:
     # Also the tools' own dependencies pinned in requirements-dev.txt.
     allow:
       - dependency-type: all
+    # Every pip update in one pull request.
+    groups:
+      pip:
+        patterns:
+          - "*"
     cooldown:
       default-days: 7
 ```
