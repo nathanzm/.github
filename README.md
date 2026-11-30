@@ -70,7 +70,7 @@ source = ["src"]
 branch = true
 ```
 
-`requirements-dev.txt` (pinned; Dependabot keeps it current):
+`requirements-dev.in` (the tools you choose, pinned):
 
 ```text
 mypy==2.4.1
@@ -79,15 +79,29 @@ pytest-cov==7.1.0
 ruff==0.17.6
 ```
 
-`.github/dependabot.yml`:
+`requirements-dev.txt` is generated from it and committed. It pins every package, including the tools' own dependencies, with SHA-256 hashes, and CI refuses to install anything that isn't in it. Generate it after any change to the `.in` file; Dependabot regenerates it, hashes included, for version updates of every package in it:
+
+```sh
+pip install pip-tools
+pip-compile --generate-hashes --strip-extras requirements-dev.in
+```
+
+`.github/dependabot.yml` (other ecosystems, such as `github-actions`, join the same group the same way, so every version update arrives in one pull request):
 
 ```yaml
 version: 2
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: weekly
 updates:
   - package-ecosystem: pip
     directory: /
-    schedule:
-      interval: weekly
+    multi-ecosystem-group: dependencies
+    patterns: ["*"]
+    # Also the tools' own dependencies pinned in requirements-dev.txt.
+    allow:
+      - dependency-type: all
     cooldown:
       default-days: 7
 ```
@@ -98,7 +112,7 @@ Local checks, as CI runs them:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
+pip install --require-hashes --only-binary :all: -r requirements-dev.txt
 ruff format && ruff check && mypy
 pytest --cov --cov-branch --cov-report=term-missing --cov-fail-under=100
 ```
