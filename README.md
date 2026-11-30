@@ -79,7 +79,7 @@ pytest-cov==7.1.0
 ruff==0.17.6
 ```
 
-`requirements-dev.txt` is generated from it and committed. It pins every package, including the tools' own dependencies, with SHA-256 hashes, and CI refuses to install anything that isn't in it. Generate it after any change to the `.in` file; Dependabot regenerates both for version updates:
+`requirements-dev.txt` is generated from it and committed. It pins every package, including the tools' own dependencies, with SHA-256 hashes, and CI refuses to install anything that isn't in it. Generate it after any change to the `.in` file; Dependabot regenerates it, hashes included, for version updates of every package in it:
 
 ```sh
 pip install pip-tools
@@ -95,6 +95,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Also the tools' own dependencies pinned in requirements-dev.txt.
+    allow:
+      - dependency-type: all
     cooldown:
       default-days: 7
 ```
