@@ -12,7 +12,7 @@ Shared defaults for every repository under `nathanzm`:
 | `vendor-files` | Always | No AI-vendor-specific files |
 | `dependency-review` | PRs to public repos | Vulnerable dependencies added by the PR |
 | `actionlint` | Workflows present | actionlint (with shellcheck) over every workflow |
-| `python` | Python present | ruff format and lint, mypy strict, pytest with a 100% line and branch coverage floor |
+| `python` | Python present | ruff format and lint, mypy strict, pytest with a 100% line and branch coverage floor, using the shared dev tools in `python/` |
 | `result` | Always | The one required check: every gate that should run passed, and the rest were skipped |
 
 ## Use
@@ -70,23 +70,19 @@ source = ["src"]
 branch = true
 ```
 
-`requirements-dev.in` (the tools you choose, pinned):
+Dev tools are shared: `python/requirements-dev.txt` here pins ruff, mypy, pytest, pytest-cov and Hypothesis, with every package (the tools' own dependencies included) pinned and hashed. The gate installs it in one go with the repo's own files when they exist:
 
-```text
-mypy==2.4.1
-pytest==9.2.0
-pytest-cov==7.1.0
-ruff==0.17.6
-```
+- `requirements.txt`: the repo's runtime packages.
+- `requirements-dev.txt`: only the repo's extra dev packages (for example a library its tests need), never the shared tools.
 
-`requirements-dev.txt` is generated from it and committed. It pins every package, including the tools' own dependencies, with SHA-256 hashes, and CI refuses to install anything that isn't in it. Generate it after any change to the `.in` file; Dependabot regenerates it, hashes included, for version updates of every package in it:
+Each is generated with hashes from a `.in` file listing exact pins, and committed; CI refuses to install anything unpinned or unhashed, and a version that clashes with the shared file fails the install. Generate after any change to a `.in` file:
 
 ```sh
 pip install pip-tools
 pip-compile --generate-hashes --strip-extras requirements-dev.in
 ```
 
-`.github/dependabot.yml` (other ecosystems, such as `github-actions`, join the same group the same way, so every version update arrives in one pull request):
+A repo with either file adds `.github/dependabot.yml` (other ecosystems, such as `github-actions`, join the same group the same way, so every version update arrives in one pull request):
 
 ```yaml
 version: 2
@@ -99,11 +95,19 @@ updates:
     directory: /
     multi-ecosystem-group: dependencies
     patterns: ["*"]
-    # Also the tools' own dependencies pinned in requirements-dev.txt.
+    # Also the dependencies' own dependencies pinned in the .txt files.
     allow:
       - dependency-type: all
     cooldown:
       default-days: 7
+```
+
+The shared tools are bumped here, once, by this repo's Dependabot. To test a change to them before merging, point a scratch caller at the branch for both the workflow and the tools:
+
+```yaml
+    uses: nathanzm/.github/.github/workflows/standards.yml@<branch>
+    with:
+      tools-ref: <branch>
 ```
 
 `.gitignore` additions: `__pycache__/`, `*.py[cod]`, `.venv/`, `build/`, `dist/`, `*.egg-info/`, `.coverage`, `.coverage.*`, `htmlcov/`, `.mypy_cache/`, `.pytest_cache/`, `.ruff_cache/`.
@@ -112,7 +116,8 @@ Local checks, as CI runs them:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install --require-hashes --only-binary :all: -r requirements-dev.txt
+curl -fsSLo .venv/shared-requirements-dev.txt https://raw.githubusercontent.com/nathanzm/.github/main/python/requirements-dev.txt
+pip install --require-hashes --only-binary :all: -r .venv/shared-requirements-dev.txt  # plus -r for each of the repo's own files
 ruff format && ruff check && mypy
 pytest --cov --cov-branch --cov-report=term-missing --cov-fail-under=100
 ```

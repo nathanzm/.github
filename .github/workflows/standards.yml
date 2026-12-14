@@ -14,6 +14,12 @@ on:
           generated code). Visible in the caller's ci.yml for review.
         type: string
         default: ""
+      tools-ref:
+        description: >-
+          The nathanzm/.github branch to take the shared Python dev tools
+          from. Only for testing a change to them before it merges.
+        type: string
+        default: main
 
 permissions:
   contents: read
@@ -235,12 +241,14 @@ jobs:
   # python
   #
   # Format, lint, type check, and tests at 100% line and branch coverage.
-  # Expects requirements-dev.txt (every package pinned and hashed, generated
-  # by pip-compile) and pyproject.toml (tool config) in the repo root; see the
-  # README's Python setup.
+  # Installs the shared dev tools (python/requirements-dev.txt here) plus the
+  # repo's own requirements.txt and requirements-dev.txt when present, every
+  # package pinned and hashed; expects pyproject.toml (tool config) in the repo
+  # root. See the README's Python setup.
   #
   # Args:
   #   needs.detect.outputs.python (string): runs only when "true"
+  #   inputs.tools-ref (string): the branch of this repo to take the tools from
   ##
   python:
     name: python
@@ -259,8 +267,25 @@ jobs:
       # --require-hashes fails on any package that isn't pinned and hashed.
       # --only-binary skips source builds, whose build tools pip doesn't
       # hash-check.
-      - name: Install pinned dev tools
-        run: 'python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r requirements-dev.txt'
+      # One install, so a version clash between the shared tools and the
+      # repo's own packages fails here instead of being silently resolved.
+      - name: Install pinned dev tools and the repo's own packages
+        env:
+          TOOLS_REF: ${{ inputs.tools-ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TOOLS_REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            echo "::error::tools-ref must be a branch name, got: $TOOLS_REF"
+            exit 1
+          fi
+          shared="$RUNNER_TEMP/shared-requirements-dev.txt"
+          curl -fsSLo "$shared" \
+            "https://raw.githubusercontent.com/nathanzm/.github/${TOOLS_REF}/python/requirements-dev.txt"
+          args=(-r "$shared")
+          for own in requirements.txt requirements-dev.txt; do
+            if [[ -f "$own" ]]; then args+=(-r "$own"); fi
+          done
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: "${args[@]}"
       - name: Format
         run: ruff format --check
       - name: Lint and static analysis

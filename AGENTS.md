@@ -23,4 +23,5 @@ Callers use these workflows at `@main`, so a merged change reaches every repo at
 
 ## Bumping pinned tools
 - Actions: Dependabot opens the PRs (7-day cooldown).
+- Shared Python dev tools (`python/requirements-dev.in`, hashed into `.txt` with `pip-compile --generate-hashes --strip-extras`): Dependabot opens the PRs in the same weekly group. A change reaches every Python caller at once; test it with a scratch caller's `tools-ref` (README → Python setup).
 - gitleaks and actionlint: update the version and the SHA-256 together, taking the checksum from the release's official checksums file.
