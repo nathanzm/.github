@@ -102,13 +102,7 @@ updates:
       default-days: 7
 ```
 
-The shared tools are bumped here, once, by this repo's Dependabot. To test a change to them before merging, point a scratch caller at the branch for both the workflow and the tools:
-
-```yaml
-    uses: nathanzm/.github/.github/workflows/standards.yml@<branch>
-    with:
-      tools-ref: <branch>
-```
+The shared tools are bumped here, once, by this repo's Dependabot. Callers always get them from `main`. This repo's own CI runs the python gate on `selftest/` (a minimal package configured by the root `pyproject.toml`) with the tools from the commit under test, so every change to them, Dependabot's included, is checked before it merges.
 
 `.gitignore` additions: `__pycache__/`, `*.py[cod]`, `.venv/`, `build/`, `dist/`, `*.egg-info/`, `.coverage`, `.coverage.*`, `htmlcov/`, `.mypy_cache/`, `.pytest_cache/`, `.ruff_cache/`.
 

@@ -1,0 +1,34 @@
+# Tool config for the self-test: this repo's own CI runs the python gate on
+# selftest/, a minimal package, so every change to standards.yml or to the
+# shared dev tools in python/ is checked before it reaches any caller.
+[project]
+name = "selftest"
+version = "0.1.0"
+description = "Self-test of the shared Python gate."
+requires-python = ">=3.14"
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, bandit security rules,
+# comprehensions, simplify, ruff-specific.
+select = ["E", "W", "F", "I", "B", "UP", "S", "C4", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest uses plain assert.
+"selftest/tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+files = ["selftest/src", "selftest/tests"]
+mypy_path = "selftest/src"
+
+[tool.pytest.ini_options]
+pythonpath = ["selftest/src"]
+testpaths = ["selftest/tests"]
+addopts = "--strict-markers"
+
+[tool.coverage.run]
+source = ["selftest/src"]
+branch = true
