@@ -8,3 +8,15 @@ GEMINI.md
 .aider*
 .windsurfrules
 .clinerules
+
+# Python caches from the self-test.
+__pycache__/
+*.py[cod]
+.venv/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/

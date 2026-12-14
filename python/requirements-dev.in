@@ -1,0 +1,7 @@
+# The Python gate's shared dev tools, for every calling repo. Repos list only
+# their own extra packages, in their own requirements-dev.txt.
+hypothesis==6.173.3
+mypy==2.4.1
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.6
