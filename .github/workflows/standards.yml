@@ -264,23 +264,29 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
+      # The shared tools are this repo's own python/requirements-dev.txt, taken
+      # through a sparse checkout (not a cached raw download) and moved out of
+      # the workspace so no gate scans them.
+      - name: Check out the shared dev tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nathanzm/.github
+          ref: ${{ inputs.tools-ref }}
+          path: .shared-python-tools
+          sparse-checkout: python/requirements-dev.txt
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      # One install, so a version clash between the shared tools and the
+      # repo's own packages fails here instead of being silently resolved.
       # --require-hashes fails on any package that isn't pinned and hashed.
       # --only-binary skips source builds, whose build tools pip doesn't
       # hash-check.
-      # One install, so a version clash between the shared tools and the
-      # repo's own packages fails here instead of being silently resolved.
       - name: Install pinned dev tools and the repo's own packages
-        env:
-          TOOLS_REF: ${{ inputs.tools-ref }}
         run: |
           set -euo pipefail
-          if [[ ! "$TOOLS_REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-            echo "::error::tools-ref must be a branch name, got: $TOOLS_REF"
-            exit 1
-          fi
           shared="$RUNNER_TEMP/shared-requirements-dev.txt"
-          curl -fsSLo "$shared" \
-            "https://raw.githubusercontent.com/nathanzm/.github/${TOOLS_REF}/python/requirements-dev.txt"
+          mv .shared-python-tools/python/requirements-dev.txt "$shared"
+          rm -rf .shared-python-tools
           args=(-r "$shared")
           for own in requirements.txt requirements-dev.txt; do
             if [[ -f "$own" ]]; then args+=(-r "$own"); fi

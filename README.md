@@ -116,7 +116,7 @@ Local checks, as CI runs them:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-curl -fsSLo .venv/shared-requirements-dev.txt https://raw.githubusercontent.com/nathanzm/.github/main/python/requirements-dev.txt
+curl -fsSLo .venv/shared-requirements-dev.txt https://raw.githubusercontent.com/nathanzm/.github/main/python/requirements-dev.txt  # may lag a just-merged bump by a few minutes
 pip install --require-hashes --only-binary :all: -r .venv/shared-requirements-dev.txt  # plus -r for each of the repo's own files
 ruff format && ruff check && mypy
 pytest --cov --cov-branch --cov-report=term-missing --cov-fail-under=100
