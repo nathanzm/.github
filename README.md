@@ -75,6 +75,8 @@ Dev tools are shared: `python/requirements-dev.txt` here pins ruff, mypy, pytest
 - `requirements.txt`: the repo's runtime packages.
 - `requirements-dev.txt`: only the repo's extra dev packages (for example a library its tests need), never the shared tools.
 
+A dev tool that another repo uses, or likely will, goes in the shared set here, not in a repo's extras; a tool in one repo's extras moves here as soon as a second repo needs it.
+
 Each is generated with hashes from a `.in` file listing exact pins, and committed; CI refuses to install anything unpinned or unhashed, and a version that clashes with the shared file fails the install. Generate after any change to a `.in` file:
 
 ```sh
