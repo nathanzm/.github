@@ -239,10 +239,9 @@ jobs:
   ##
   # perl
   #
-  # Format, lint, and tests at 100% statement and branch coverage, with a
-  # virtual display for GUI code. Installs the repo's own packages from
-  # requirements-apt.txt and requirements-cpan.txt when present; expects tests
-  # in t/. See the README's Perl setup.
+  # Format, lint, and tests at 100% statement and branch coverage. Installs the
+  # repo's own packages from requirements-apt.txt and requirements-cpan.txt when
+  # present; expects tests in t/. See the README's Perl setup.
   #
   # Args:
   #   needs.detect.outputs.perl (string): runs only when "true"
@@ -262,7 +261,7 @@ jobs:
       - name: Install dev tools and the repo's Ubuntu packages
         run: |
           set -euo pipefail
-          packages=(build-essential cpanminus libdevel-cover-perl libperl-critic-perl perltidy xauth xvfb)
+          packages=(build-essential cpanminus libdevel-cover-perl libperl-critic-perl perltidy)
           if [[ -f requirements-apt.txt ]]; then
             mapfile -t own < <(grep -v '^#' requirements-apt.txt)
             packages+=("${own[@]}")
@@ -290,7 +289,12 @@ jobs:
       - name: Tests with coverage
         env:
           PERL5OPT: -MDevel::Cover=-silent,1,-select,^(?!t/)[^/],-ignore,.,-coverage,statement,branch,condition
-        run: xvfb-run -a prove -r t
+        run: |
+          if command -v xvfb-run >/dev/null; then
+            xvfb-run -a prove -r t
+          else
+            prove -r t
+          fi
       # The floor is set here, not in the repo, so a repo can't lower it. A
       # source file that no test loads counts as uncovered.
       - name: Coverage floor
