@@ -289,12 +289,7 @@ jobs:
       - name: Tests with coverage
         env:
           PERL5OPT: -MDevel::Cover=-silent,1,-select,^(?!t/)[^/],-ignore,.,-coverage,statement,branch,condition
-        run: |
-          if command -v xvfb-run >/dev/null; then
-            xvfb-run -a prove -r t
-          else
-            prove -r t
-          fi
+        run: prove -r t
       # The floor is set here, not in the repo, so a repo can't lower it. A
       # source file that no test loads counts as uncovered.
       - name: Coverage floor
