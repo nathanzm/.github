@@ -33,6 +33,7 @@ jobs:
   #   inputs.exclude (string): path prefixes to ignore
   #
   # Returns:
+  #   outputs.perl (string): "true" if there's Perl code
   #   outputs.python (string): "true" if there's Python code
   #   outputs.workflows (string): "true" if there are workflow files
   ##
@@ -40,6 +41,7 @@ jobs:
     name: detect
     runs-on: ubuntu-24.04
     outputs:
+      perl: ${{ steps.detect.outputs.perl }}
       python: ${{ steps.detect.outputs.python }}
       workflows: ${{ steps.detect.outputs.workflows }}
     steps:
@@ -56,13 +58,16 @@ jobs:
           import os, subprocess, sys
 
           # Code with a gate in this workflow: extensions and shebang interpreters.
-          GATED = {"python": ({".py", ".pyi"}, {"python", "python3"})}
+          GATED = {
+              "perl": ({".pl", ".pm", ".t"}, {"perl"}),
+              "python": ({".py", ".pyi"}, {"python", "python3"}),
+          }
           # Code with no gate yet: present means fail until a gate is added.
           UNGATED = {
               ".sh", ".bash", ".zsh", ".ksh", ".c", ".h", ".cc", ".cpp", ".cxx",
               ".hh", ".hpp", ".hxx", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx",
               ".go", ".rs", ".java", ".kt", ".kts", ".scala", ".rb", ".cs",
-              ".swift", ".m", ".mm", ".php", ".pl", ".pm", ".lua", ".adb", ".ads",
+              ".swift", ".m", ".mm", ".php", ".lua", ".adb", ".ads",
               ".dart", ".r", ".ps1", ".psm1", ".vb", ".fs", ".ex", ".exs", ".erl",
               ".hs", ".clj", ".groovy", ".zig", ".nim",
           }
@@ -232,6 +237,89 @@ jobs:
         run: '"$RUNNER_TEMP/actionlint" -color'
 
   ##
+  # perl
+  #
+  # Format, lint, and tests at 100% statement and branch coverage, with a
+  # virtual display for GUI code. Installs the repo's own packages from
+  # requirements-apt.txt and requirements-cpan.txt when present; expects tests
+  # in t/. See the README's Perl setup.
+  #
+  # Args:
+  #   needs.detect.outputs.perl (string): runs only when "true"
+  ##
+  perl:
+    name: perl
+    needs: detect
+    if: needs.detect.outputs.perl == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No versions here: Ubuntu signs its archive and keeps each package's
+      # version for the life of the runner's release.
+      - name: Install dev tools and the repo's Ubuntu packages
+        run: |
+          set -euo pipefail
+          packages=(build-essential cpanminus libdevel-cover-perl libperl-critic-perl perltidy xauth xvfb)
+          if [[ -f requirements-apt.txt ]]; then
+            mapfile -t own < <(grep -v '^#' requirements-apt.txt)
+            packages+=("${own[@]}")
+          fi
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends -- "${packages[@]}"
+      # The mirror doesn't exist, so a dependency missing from the list fails
+      # here instead of being downloaded unchecked.
+      - name: Install the repo's pinned CPAN packages
+        run: |
+          set -euo pipefail
+          [[ -f requirements-cpan.txt ]] || exit 0
+          grep -v '^#' requirements-cpan.txt | while read -r sha path; do
+            file="$RUNNER_TEMP/${path##*/}"
+            curl -fsSLo "$file" "https://www.cpan.org/authors/id/$path"
+            echo "$sha  $file" | sha256sum -c -
+            sudo cpanm --quiet --notest --mirror file:///nonexistent --mirror-only "$file" </dev/null
+          done
+      - name: Format
+        run: git ls-files -z '*.pl' '*.pm' '*.t' | xargs -0 -n1 perltidy --assert-tidy --standard-error-output -o=/dev/null
+      - name: Lint and static analysis
+        run: git ls-files -z '*.pl' '*.pm' '*.t' | xargs -0 perlcritic --gentle --quiet
+      # Condition data is collected because Devel::Cover derives the branches
+      # of an if without an else from it.
+      - name: Tests with coverage
+        env:
+          PERL5OPT: -MDevel::Cover=-silent,1,-select,^(?!t/)[^/],-ignore,.,-coverage,statement,branch,condition
+        run: xvfb-run -a prove -r t
+      # The floor is set here, not in the repo, so a repo can't lower it. A
+      # source file that no test loads counts as uncovered.
+      - name: Coverage floor
+        shell: perl {0}
+        run: |
+          use strict;
+          use warnings;
+          use Devel::Cover::DB;
+
+          my $db = Devel::Cover::DB->new( db => 'cover_db' )->merge_runs;
+          $db->calculate_summary( statement => 1, branch => 1 );
+          my $failed = 0;
+          for my $file ( split /\0/, `git ls-files -z '*.pl' '*.pm'` ) {
+              next if $file =~ m{^t/};
+              for my $kind (qw(statement branch)) {
+                  my $data    = $db->summary( $file, $kind );
+                  my $percent = $data ? $data->{percentage} : $kind eq 'branch' ? 100 : 0;
+                  printf "%s: %s %.2f%%\n", $file, $kind, $percent;
+                  next if $percent == 100;
+                  $failed = 1;
+              }
+          }
+          if ($failed) {
+              system 'cover', '-silent', '-report', 'text', '-coverage', 'statement,branch';
+              print "::error::Statement and branch coverage must be 100%\n";
+          }
+          exit $failed;
+
+  ##
   # python
   #
   # Format, lint, type check, and tests at 100% line and branch coverage.
@@ -319,7 +407,7 @@ jobs:
   result:
     name: result
     if: always()
-    needs: [detect, secrets, vendor-files, dependency-review, actionlint, python]
+    needs: [detect, secrets, vendor-files, dependency-review, actionlint, perl, python]
     runs-on: ubuntu-24.04
     steps:
       - name: Check every gate
@@ -338,6 +426,7 @@ jobs:
               "vendor-files": True,
               "dependency-review": os.environ["REVIEW_EXPECTED"] == "true",
               "actionlint": detected.get("workflows") == "true",
+              "perl": detected.get("perl") == "true",
               "python": detected.get("python") == "true",
           }
           bad = []

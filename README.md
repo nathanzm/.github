@@ -12,6 +12,7 @@ Shared defaults for every repository under `nathanzm`:
 | `vendor-files` | Always | No AI-vendor-specific files |
 | `dependency-review` | PRs to public repos | Vulnerable dependencies added by the PR |
 | `actionlint` | Workflows present | actionlint (with shellcheck) over every workflow |
+| `perl` | Perl present | perltidy, Perl::Critic, tests under a virtual display with a 100% statement and branch coverage floor |
 | `python` | Python present | ruff format and lint, mypy strict, pytest with a 100% line and branch coverage floor, using the shared dev tools in `python/` |
 | `result` | Always | The one required check: every gate that should run passed, and the rest were skipped |
 
@@ -28,6 +29,16 @@ jobs:
 ```
 
 `nathanzm/repo-template` includes this file. Adding a language turns on its gate with no change to the caller or its required check. Code in a language with no gate fails `detect` until a gate is added here. Changes here reach every caller as soon as they merge, so this repo is the one place where third-party actions and tools are pinned; callers pin nothing.
+
+## Perl setup
+
+The `perl` gate runs in the repo root and expects these files there:
+
+- `t/`: the tests, run with `prove`.
+- `requirements-apt.txt` (optional): Ubuntu packages the code needs, one per line.
+- `requirements-cpan.txt` (optional): CPAN packages Ubuntu doesn't have, in install order, one per line as `<sha256>  <path under authors/id/>`. Every dependency has to be listed: CI downloads nothing else. Take each hash from the `CHECKSUMS` file in the package's CPAN folder.
+
+Exclude a line or branch from coverage only with Devel::Cover's inline `# uncoverable` comment and a reason. Put code that branches in named subs: the coverage tool can't see branches in anonymous subs at a module's top level. A file that keeps its own layout starts with perltidy's `#<<<` marker and a reason.
 
 ## Python setup
 
