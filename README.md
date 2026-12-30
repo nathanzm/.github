@@ -71,8 +71,8 @@ jobs:
 The `perl` gate runs in the repo root and expects these files there:
 
 - `t/`: the tests, run with `prove`.
-- `requirements-apt.txt` (optional): Ubuntu packages the code needs, one per line.
-- `requirements-cpan.txt` (optional): CPAN packages Ubuntu doesn't have, in install order, one per line as `<sha256>  <path under authors/id/>`. Every dependency has to be listed: CI downloads nothing else. Take each hash from the `CHECKSUMS` file in the package's CPAN folder.
+- `packages-apt.txt` (optional): Ubuntu packages the code needs, one per line. GitHub reads any `requirements*.txt` as a list of Python packages, so these lists have another name.
+- `packages-cpan.txt` (optional): CPAN packages Ubuntu doesn't have, in install order, one per line as `<sha256>  <path under authors/id/>`. Every dependency has to be listed: CI downloads nothing else. Take each hash from the `CHECKSUMS` file in the package's CPAN folder.
 
 Exclude a line or branch from coverage only with Devel::Cover's inline `# uncoverable` comment and a reason. Put code that branches in named subs: the coverage tool can't see branches in anonymous subs at a module's top level. A file that keeps its own layout starts with perltidy's `#<<<` marker and a reason.
 
