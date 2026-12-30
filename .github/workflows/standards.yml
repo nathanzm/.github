@@ -240,7 +240,7 @@ jobs:
   # perl
   #
   # Format, lint, and tests at 100% statement and branch coverage. Installs the
-  # repo's own packages from requirements-apt.txt and requirements-cpan.txt when
+  # repo's own packages from packages-apt.txt and packages-cpan.txt when
   # present; expects tests in t/. See the README's Perl setup.
   #
   # Args:
@@ -262,8 +262,8 @@ jobs:
         run: |
           set -euo pipefail
           packages=(build-essential cpanminus libdevel-cover-perl libperl-critic-perl perltidy)
-          if [[ -f requirements-apt.txt ]]; then
-            mapfile -t own < <(grep -v '^#' requirements-apt.txt)
+          if [[ -f packages-apt.txt ]]; then
+            mapfile -t own < <(grep -v '^#' packages-apt.txt)
             packages+=("${own[@]}")
           fi
           sudo apt-get update -q
@@ -273,8 +273,8 @@ jobs:
       - name: Install the repo's pinned CPAN packages
         run: |
           set -euo pipefail
-          [[ -f requirements-cpan.txt ]] || exit 0
-          grep -v '^#' requirements-cpan.txt | while read -r sha path; do
+          [[ -f packages-cpan.txt ]] || exit 0
+          grep -v '^#' packages-cpan.txt | while read -r sha path; do
             file="$RUNNER_TEMP/${path##*/}"
             curl -fsSLo "$file" "https://www.cpan.org/authors/id/$path"
             echo "$sha  $file" | sha256sum -c -
