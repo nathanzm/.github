@@ -1,0 +1,62 @@
+# Reusable workflow: turns a version tag into a draft release with the files
+# that build.yml made in the same run. A person checks the draft and publishes
+# it. It refuses a tag that isn't on the default branch or that doesn't match
+# the version. The caller runs it on tags and grants contents: write.
+name: release
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version of the files, without a leading v.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ##
+  # release
+  #
+  # Checks the tag, then creates the draft release.
+  #
+  # Args:
+  #   inputs.version (string): the tag must be this version after a "v"
+  ##
+  release:
+    name: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # creates the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the tag
+        env:
+          VERSION: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            echo "::error::Releases are made from tags, not from $GITHUB_REF"
+            exit 1
+          fi
+          if [[ -z "$VERSION" || "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the version is '$VERSION'"
+            exit 1
+          fi
+          # Seen from the default branch, a merged commit is behind or identical.
+          status=$(gh api "repos/$GH_REPO/compare/$DEFAULT_BRANCH...$GITHUB_SHA" --jq .status)
+          if [[ "$status" != behind && "$status" != identical ]]; then
+            echo "::error::$GITHUB_REF_NAME isn't merged into $DEFAULT_BRANCH"
+            exit 1
+          fi
+      - name: Get the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build
+          path: files
+      - name: Create the draft release
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes files/*

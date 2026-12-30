@@ -1,0 +1,68 @@
+# Reusable workflow: runs the calling repo's own build script and keeps the
+# files it makes, for a pull request to download or release.yml to publish.
+# It fails when the script fails or makes no file.
+name: build
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: The runner to build on.
+        type: string
+        default: ubuntu-24.04
+      run:
+        description: >-
+          The build command, run from the repo's root. It may write
+          version=<version> to $GITHUB_OUTPUT.
+        type: string
+        required: true
+      files:
+        description: The files it makes, as a path or pattern.
+        type: string
+        required: true
+      timeout-minutes:
+        description: When to give up.
+        type: number
+        default: 60
+    outputs:
+      version:
+        description: The version that the build command wrote, or empty.
+        value: ${{ jobs.build.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  ##
+  # build
+  #
+  # Runs the build command and uploads the files as the artifact "build".
+  #
+  # Args:
+  #   inputs (object): see above
+  #
+  # Returns:
+  #   outputs.version (string): the version that the command wrote, or empty
+  ##
+  build:
+    name: build
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The command comes from the caller's own workflow file, which can run
+      # anything anyway.
+      - name: Build
+        id: build
+        run: ${{ inputs.run }}
+      - name: Keep the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build
+          path: ${{ inputs.files }}
+          if-no-files-found: error

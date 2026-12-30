@@ -28,7 +28,43 @@ jobs:
     #   exclude: vendor/ third_party/   # path prefixes detection ignores
 ```
 
-`nathanzm/repo-template` includes this file. Adding a language turns on its gate with no change to the caller or its required check. Code in a language with no gate fails `detect` until a gate is added here. Changes here reach every caller as soon as they merge, so this repo is the one place where third-party actions and tools are pinned; callers pin nothing.
+The repo template includes this file. Adding a language turns on its gate with no change to the caller or its required check. Code in a language with no gate fails `detect` until a gate is added here. Changes here reach every caller as soon as they merge, so this repo is the one place where third-party actions and tools are pinned; callers pin nothing.
+
+## Build and release
+
+Two optional workflows for a repo that ships files, such as an installer:
+
+- **`build.yml`** runs the repo's own build command on the runner it names, and fails when the command fails or makes no file. The files can be downloaded from the run. Called from `ci.yml`, its check `<job> / build` can be required on `main`.
+- **`release.yml`** turns a version tag into a draft release with those files. It refuses a tag that isn't on the default branch or that differs from `v<version>`. A person checks the draft and publishes it.
+
+The build command tells the version by writing `version=<version>` to `$GITHUB_OUTPUT`. A release is its own workflow in the repo, `.github/workflows/release.yml`:
+
+```yaml
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: nathanzm/.github/.github/workflows/build.yml@main
+    with:
+      runs-on: windows-2025       # default: ubuntu-24.04
+      run: tools\package.bat      # the repo's own script
+      files: dist/*.exe
+      # timeout-minutes: 60
+  release:
+    needs: build
+    permissions:
+      contents: write             # creates the draft
+    uses: nathanzm/.github/.github/workflows/release.yml@main
+    with:
+      version: ${{ needs.build.outputs.version }}
+```
 
 ## Perl setup
 
