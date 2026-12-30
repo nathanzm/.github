@@ -1,5 +1,5 @@
-# CI for this repo: the same standards every caller runs, from this commit, so
-# a pull request here is checked by its own version of standards.yml.
+# CI for this repo: the same workflows every caller runs, from this commit, so
+# a pull request here is checked by its own version of them.
 name: ci
 
 on:
@@ -14,3 +14,9 @@ permissions:
 jobs:
   standards:
     uses: ./.github/workflows/standards.yml
+  # Self-test of build.yml: a command that makes one file.
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      run: date > built.txt
+      files: built.txt
